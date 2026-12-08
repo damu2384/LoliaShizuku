@@ -31,10 +31,17 @@ func (s *CenterService) runnerPIDLocked() int {
 }
 
 func (s *CenterService) StartRunner(tunnelNames []string) (*models.RunnerRuntimeStatus, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultHTTPTimeout)
+	return s.startRunner(context.Background(), tunnelNames, nil)
+}
+
+// expectedIDs 仅用于自动启动，在同一个启动流程中核对实际交给 frpc 的目标。
+func (s *CenterService) startRunner(parent context.Context, tunnelNames []string, expectedIDs map[string]int64) (*models.RunnerRuntimeStatus, error) {
+	s.runnerStartMu.Lock()
+	defer s.runnerStartMu.Unlock()
+	ctx, cancel := context.WithTimeout(parent, defaultHTTPTimeout)
 	defer cancel()
 
-	targets, currentStatus, err := s.prepareRunnerStart(ctx, tunnelNames)
+	targets, currentStatus, err := s.prepareRunnerStart(ctx, tunnelNames, expectedIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +61,9 @@ func (s *CenterService) StartRunner(tunnelNames []string) (*models.RunnerRuntime
 		return nil, err
 	}
 
-	// 启动参数因平台而异：桌面端 -t id:token；Android 端 -c 配置文件（见 runner_args_*.go）
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	cmdArgs, displayCommand, err := s.buildRunnerArgs(ctx, binaryPath, targets)
 	if err != nil {
 		return nil, err

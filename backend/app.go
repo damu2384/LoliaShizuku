@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"fmt"
+	"runtime"
 
 	"github.com/Mxmilu666/LoliaShizuku/backend/config"
 	"github.com/Mxmilu666/LoliaShizuku/backend/services"
@@ -14,10 +15,11 @@ import (
 // App struct
 type App struct {
 	configManager *config.Manager
+	center        *services.CenterService
 }
 
 // NewApp creates a new App application struct
-func NewApp(configManager *config.Manager) *App {
+func NewApp(configManager *config.Manager, center *services.CenterService) *App {
 	// Initialize system service instance
 	services.System()
 
@@ -27,7 +29,7 @@ func NewApp(configManager *config.Manager) *App {
 	}
 
 	return &App{
-		configManager: configManager,
+		configManager: configManager, center: center,
 	}
 }
 
@@ -56,6 +58,27 @@ func (a *App) GetConfigJSON() (string, error) {
 // UpdateConfig updates the configuration from JSON string
 func (a *App) UpdateConfig(jsonStr string) error {
 	return a.configManager.UpdateConfig(jsonStr)
+}
+
+// GetGeneralSettings 返回前端通用设置。
+func (a *App) GetGeneralSettings() config.AppConfig {
+	return a.configManager.GetConfig().App
+}
+
+// SetGeneralSetting 更新单个开关并返回已保存的设置。
+func (a *App) SetGeneralSetting(key string, enabled bool) (config.AppConfig, error) {
+	return a.configManager.SetGeneralSetting(key, enabled)
+}
+
+func (a *App) SetStartupTunnels(enabled bool, names []string) (config.AppConfig, error) {
+	if runtime.GOOS != "windows" {
+		return a.GetGeneralSettings(), fmt.Errorf("该设置仅支持 Windows")
+	}
+	names, selection, err := services.ResolveStartupSelection(a.center, enabled, names)
+	if err != nil {
+		return a.GetGeneralSettings(), err
+	}
+	return a.configManager.SetStartupTunnels(enabled, names, selection)
 }
 
 // GetConfigPath returns the configuration file path

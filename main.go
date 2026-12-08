@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
+	"runtime"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/Mxmilu666/LoliaShizuku/backend"
 	"github.com/Mxmilu666/LoliaShizuku/backend/config"
@@ -18,6 +23,30 @@ const (
 	minWindowWidth  = 800
 	minWindowHeight = 600
 )
+
+func setupWindowsTray(app *application.App, window *application.WebviewWindow, manager *config.Manager) {
+	restore := func() {
+		window.Show()
+		if window.IsMinimised() {
+			window.UnMinimise()
+		}
+		window.Focus()
+	}
+	tray := app.SystemTray.New()
+	tray.SetTooltip("LoliaShizuku")
+	tray.OnClick(restore)
+	menu := app.NewMenu()
+	menu.Add("显示主窗口").OnClick(func(*application.Context) { restore() })
+	menu.Add("退出").OnClick(func(*application.Context) { app.Quit() })
+	tray.SetMenu(menu)
+
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if app.Context().Err() == nil && manager.GetConfig().App.CloseToTray {
+			event.Cancel()
+			window.Hide()
+		}
+	})
+}
 
 func main() {
 	prepareEnvironment()
@@ -37,13 +66,17 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := backend.NewApp(configManager)
-	tokenService := services.NewTokenService()
 	centerService := services.NewCenterService()
+	app := backend.NewApp(configManager, centerService)
+	tokenService := services.NewTokenService()
 	frpcService := services.NewFrpcService()
 	systemColorService := services.NewSystemColorService()
 	browserService := services.NewBrowserService()
 	portScanService := services.NewPortScanService()
+
+	startupCtx, cancelStartup := context.WithCancel(context.Background())
+	defer cancelStartup()
+	var startup sync.WaitGroup
 
 	// Create application with options
 	wailsApp := application.New(application.Options{
@@ -66,6 +99,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 		OnShutdown: func() {
+			cancelStartup()
+			startup.Wait()
 			_, _ = centerService.StopRunner()
 		},
 	})
@@ -81,6 +116,12 @@ func main() {
 		URL:        "/",
 	})
 
+	if runtime.GOOS == "windows" {
+		setupWindowsTray(wailsApp, window, configManager)
+		if cfg := configManager.GetConfig(); cfg.App.StartupTunnelsEnabled {
+			startup.Go(func() { services.RunStartupTunnels(startupCtx, centerService, cfg) })
+		}
+	}
 	startWindowStateSync(window, configManager)
 
 	if err := wailsApp.Run(); err != nil {

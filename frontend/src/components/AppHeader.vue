@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Application, Events, Window } from "@wailsio/runtime";
+import { Events, Window } from "@wailsio/runtime";
 import AppLogo from "./AppLogo.vue";
 import { isMobile } from "@/utils/platform";
 import { findSettingsPanel } from "@/utils/settingsPanels";
@@ -68,7 +68,7 @@ async function handleMaximize() {
 }
 
 function handleClose() {
-  Application.Quit();
+  Window.Close();
 }
 </script>
 
