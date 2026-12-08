@@ -112,6 +112,11 @@ Section "uninstall"
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LoliaShizuku"
+    ${If} $0 == '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+        DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LoliaShizuku"
+    ${EndIf}
+
     RMDir /r $INSTDIR
 
     nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${INFO_PRODUCTNAME}"'

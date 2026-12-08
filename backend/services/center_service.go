@@ -23,8 +23,10 @@ const (
 )
 
 type CenterService struct {
-	api *api.CenterAPI
+	api     *api.CenterAPI
+	baseURL string
 
+	runnerStartMu     sync.Mutex
 	runnerMu          sync.Mutex
 	runner            runnerPlatformState
 	runnerCancel      context.CancelFunc
@@ -39,10 +41,10 @@ type CenterService struct {
 }
 
 func NewCenterService() *CenterService {
-	service := &CenterService{}
+	service := &CenterService{baseURL: centerAPIBaseURL()}
 
 	client := httpclient.New(httpclient.Options{
-		BaseURL:    centerAPIBaseURL(),
+		BaseURL:    service.baseURL,
 		HTTPClient: &http.Client{Timeout: defaultHTTPTimeout},
 		GetAccessToken: func(ctx context.Context) (string, error) {
 			return service.getValidAccessToken(ctx)
@@ -244,6 +246,7 @@ type runnerTarget struct {
 func (s *CenterService) prepareRunnerStart(
 	ctx context.Context,
 	tunnelNames []string,
+	expectedIDs map[string]int64,
 ) ([]runnerTarget, *models.RunnerRuntimeStatus, error) {
 	selectedTunnelNames := normalizeTunnelNames(tunnelNames)
 	s.runnerMu.Lock()
@@ -255,6 +258,14 @@ func (s *CenterService) prepareRunnerStart(
 	currentStatus := s.buildRunnerStatusLocked()
 	s.runnerMu.Unlock()
 
+	if expectedIDs != nil {
+		if len(selectedTunnelNames) == 0 {
+			return nil, nil, errors.New("没有选择启动隧道")
+		}
+		if currentlyRunning {
+			return nil, nil, errors.New("已有 runner 在运行，已跳过自动启动")
+		}
+	}
 	if currentlyRunning {
 		mergedTunnelNames := mergeTunnelNames(existingTunnelNames, selectedTunnelNames)
 		if len(mergedTunnelNames) == len(existingTunnelNames) {
@@ -293,6 +304,9 @@ func (s *CenterService) prepareRunnerStart(
 			return nil, nil, fmt.Errorf("隧道详情缺少有效 id：%s", selectedTunnelName)
 		}
 
+		if expectedIDs != nil && (expectedIDs[selectedTunnelName] != tunnelDetail.ID || strings.TrimSpace(tunnelDetail.Name) != selectedTunnelName) {
+			return nil, nil, fmt.Errorf("隧道 %q 的身份已变化，请重新选择", selectedTunnelName)
+		}
 		token := strings.TrimSpace(tunnelDetail.TunnelToken)
 		if token == "" {
 			return nil, nil, fmt.Errorf("隧道详情未返回 tunnel_token：%s", selectedTunnelName)

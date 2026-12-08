@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as config$0 from "./config/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as version$0 from "./version/models.js";
 
 /**
@@ -26,6 +29,13 @@ export function GetConfigJSON(): $CancellablePromise<string> {
  */
 export function GetConfigPath(): $CancellablePromise<string> {
     return $Call.ByID(3526891208);
+}
+
+/**
+ * GetGeneralSettings 返回前端通用设置。
+ */
+export function GetGeneralSettings(): $CancellablePromise<config$0.AppConfig> {
+    return $Call.ByID(1344603902);
 }
 
 /**
@@ -47,6 +57,17 @@ export function Greet(name: string): $CancellablePromise<string> {
  */
 export function ResetConfig(): $CancellablePromise<void> {
     return $Call.ByID(2649298972);
+}
+
+/**
+ * SetGeneralSetting 更新单个开关并返回已保存的设置。
+ */
+export function SetGeneralSetting(key: string, enabled: boolean): $CancellablePromise<config$0.AppConfig> {
+    return $Call.ByID(4245241069, key, enabled);
+}
+
+export function SetStartupTunnels(enabled: boolean, names: string[] | null): $CancellablePromise<config$0.AppConfig> {
+    return $Call.ByID(106315577, enabled, names);
 }
 
 /**

@@ -8,6 +8,7 @@ import { App } from "../../../bindings/github.com/Mxmilu666/LoliaShizuku/backend
 import { CenterService, TokenService } from "../../../bindings/github.com/Mxmilu666/LoliaShizuku/backend/services";
 import type { Info as VersionInfo } from "../../../bindings/github.com/Mxmilu666/LoliaShizuku/backend/version";
 import AppLogo from "@/components/AppLogo.vue";
+import GeneralSettings from "./GeneralSettings.vue";
 import {
   DYNAMIC_ACCENT_ID,
   accentPresets,
@@ -157,6 +158,8 @@ const showMessage = (
 
 const panelTitle = computed(() => {
   switch (activePanel.value) {
+    case "general":
+      return "通用设置";
     case "appearance":
       return "外观设置";
     case "frpc":
@@ -684,8 +687,10 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
+        <GeneralSettings v-if="activePanel === 'general'" />
+
         <!-- 外观 -->
-        <template v-if="activePanel === 'appearance'">
+        <template v-else-if="activePanel === 'appearance'">
           <section class="md-card-outlined">
             <h3 class="text-title-small md-section-title">主题模式</h3>
             <!-- MD3 segmented button -->
